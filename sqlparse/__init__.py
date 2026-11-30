@@ -12,6 +12,7 @@ from collections.abc import Generator
 from typing import IO, Any
 
 from sqlparse import cli, engine, filters, formatter, sql, tokens
+from sqlparse.exceptions import SQLParseError
 
 __version__ = "0.6.1.dev0"
 __all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
@@ -61,7 +62,10 @@ def format(sql: str, encoding: str | None = None, **options: Any) -> str:
 
 
 def split(
-    sql: str, encoding: str | None = None, strip_semicolon: bool = False
+    sql: str,
+    encoding: str | None = None,
+    strip_semicolon: bool = False,
+    strip_comments: bool = False,
 ) -> list[str]:
     """Split *sql* into single statements.
 
@@ -69,7 +73,17 @@ def split(
     :param encoding: The encoding of the statement (optional).
     :param strip_semicolon: If True, remove trailing semicolons
         (default: False).
+    :param strip_comments: If True, remove comments from each statement
+        and drop statements that are empty afterwards (default: False).
+        Values other than True or False raise SQLParseError.
     :returns: A list of strings.
     """
+    if strip_comments not in (True, False):
+        raise SQLParseError(
+            f'Invalid value for strip_comments: {strip_comments!r}')
+    if strip_comments:
+        stmts = split(sql, encoding, strip_semicolon)
+        stripped = (format(s, strip_comments=True).strip() for s in stmts)
+        return [s for s in stripped if s]
     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
