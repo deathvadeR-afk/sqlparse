@@ -374,3 +374,53 @@ def test_split_standalone_for_update():
     assert stmts[1] == "SELECT 3;"
 
 
+def test_split_strip_comments_signature():
+    import inspect
+    params = inspect.signature(sqlparse.split).parameters
+    assert list(params) == ['sql', 'encoding', 'strip_semicolon',
+                            'strip_comments']
+    assert params['encoding'].default is None
+    assert params['strip_semicolon'].default is False
+    assert params['strip_comments'].default is False
+
+
+def test_split_strip_comments_keeps_statement_order():
+    sql = 'select 1; -- comment\nselect 2;'
+    stmts = sqlparse.split(sql, strip_comments=True)
+    assert stmts == ['select 1;', 'select 2;']
+
+
+def test_split_strip_comments_comment_only_returns_empty_list():
+    stmts = sqlparse.split('-- just a comment', strip_comments=True)
+    assert stmts == []
+
+
+def test_split_strip_comments_matches_format():
+    sql = "select 'a--b' as x; select 2 -- trailing comment"
+    plain = sqlparse.split(sql)
+    stripped = sqlparse.split(sql, strip_comments=True)
+    assert stripped == [sqlparse.format(s, strip_comments=True).strip()
+                        for s in plain]
+
+
+def test_split_strip_comments_honours_encoding_and_strip_semicolon():
+    sql = "select 'a--b' as x; select 2 -- trailing comment".encode('utf-8')
+    plain = sqlparse.split(sql, encoding='utf-8', strip_semicolon=True)
+    stripped = sqlparse.split(sql, encoding='utf-8', strip_semicolon=True,
+                              strip_comments=True)
+    assert stripped == [sqlparse.format(s, strip_comments=True).strip()
+                        for s in plain]
+
+
+def test_split_strip_comments_rejects_string_value():
+    with pytest.raises(sqlparse.exceptions.SQLParseError) as excinfo:
+        sqlparse.split('select 1;', strip_comments='yes')
+    assert str(excinfo.value) == "Invalid value for strip_comments: 'yes'"
+
+
+def test_split_strip_comments_rejects_none_with_empty_sql():
+    with pytest.raises(sqlparse.exceptions.SQLParseError) as excinfo:
+        sqlparse.split('', strip_comments=None)
+    assert str(excinfo.value) == 'Invalid value for strip_comments: None'
+
+
