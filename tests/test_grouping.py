@@ -677,3 +677,41 @@ def test_grouping_as_cte():
 def test_grouping_create_table():
     p = sqlparse.parse("create table db.tbl (a string)")[0].tokens
     assert p[4].value == "db.tbl"
+
+
+def _group_shape(token):
+    # Class names only, so the same grouping compares equal whatever the case of the text.
+    if not token.is_group:
+        return type(token).__name__
+    return type(token).__name__, [_group_shape(t) for t in token.tokens]
+
+
+def test_grouping_alias_ctas_lowercase_as():
+    lower = sqlparse.parse(
+        'create table tbl1 as select coalesce(t1.col1, 0) as col1 from t1')[0]
+    upper = sqlparse.parse(
+        'CREATE TABLE tbl1 AS SELECT coalesce(t1.col1, 0) AS col1 FROM t1')[0]
+    assert _group_shape(lower) == _group_shape(upper)
+    item = lower.tokens[10]
+    assert item.get_alias() == 'col1'
+    assert isinstance(item.tokens[0], sql.Function)
+
+
+def test_grouping_alias_function_lowercase_as():
+    lower = sqlparse.parse('select count(t1.col1) as col2 from t1')[0]
+    upper = sqlparse.parse('SELECT count(t1.col1) AS col2 FROM t1')[0]
+    assert _group_shape(lower) == _group_shape(upper)
+    item = lower.tokens[2]
+    assert item.get_alias() == 'col2'
+    assert isinstance(item.tokens[0], sql.Function)
+
+
+def test_grouping_ctas_mixed_case_keywords():
+    mixed = sqlparse.parse(
+        'CREATE TABLE tbl1 AS select coalesce(t1.col1, 0) as col1 from t1')[0]
+    upper = sqlparse.parse(
+        'CREATE TABLE TBL1 AS SELECT COALESCE(T1.COL1, 0) AS COL1 FROM T1')[0]
+    assert _group_shape(mixed) == _group_shape(upper)
+    item = mixed.tokens[10]
+    assert item.get_alias() == 'col1'
+    assert isinstance(item.tokens[0], sql.Function)
