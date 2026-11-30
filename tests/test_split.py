@@ -1,5 +1,6 @@
 # Tests splitting functions.
 
+import inspect
 import types
 from io import StringIO
 
@@ -372,5 +373,55 @@ def test_split_standalone_for_update():
     assert len(stmts) == 2
     assert stmts[0] == "SELECT * FROM foo FOR UPDATE;"
     assert stmts[1] == "SELECT 3;"
+
+
+def test_split_strip_comments_signature():
+    params = inspect.signature(sqlparse.split).parameters
+    assert list(params) == ['sql', 'encoding', 'strip_semicolon',
+                            'strip_comments']
+    assert params['encoding'].default is None
+    assert params['strip_semicolon'].default is False
+    assert params['strip_comments'].default is False
+
+
+def test_split_strip_comments_example():
+    stmts = sqlparse.split('select 1; -- note\nselect 2;', strip_comments=True)
+    assert stmts == ['select 1;', 'select 2;']
+
+
+def test_split_strip_comments_only_comment():
+    assert sqlparse.split('-- only a comment', strip_comments=True) == []
+
+
+def test_split_strip_comments_after_strip_semicolon():
+    sql = 'select 1; -- note\nselect 2;'
+    reference = sqlparse.split(sql, strip_semicolon=True)
+    expected = [sqlparse.format(s, strip_comments=True).strip()
+                for s in reference]
+    expected = [item for item in expected if item]
+    stmts = sqlparse.split(sql, strip_semicolon=True, strip_comments=True)
+    assert stmts == expected
+
+
+def test_split_strip_comments_utf8_encoding():
+    sql = 'select ä from foo; -- Umlaut: ä\nselect 2;'.encode('utf-8')
+    reference = sqlparse.split(sql, encoding='utf-8')
+    expected = [sqlparse.format(s, strip_comments=True).strip()
+                for s in reference]
+    expected = [item for item in expected if item]
+    stmts = sqlparse.split(sql, encoding='utf-8', strip_comments=True)
+    assert stmts == expected
+
+
+def test_split_strip_comments_rejects_yes():
+    with pytest.raises(sqlparse.exceptions.SQLParseError) as excinfo:
+        sqlparse.split('select 1;', strip_comments='yes')
+    assert str(excinfo.value) == "Invalid value for strip_comments: 'yes'"
+
+
+def test_split_strip_comments_rejects_none():
+    with pytest.raises(sqlparse.exceptions.SQLParseError) as excinfo:
+        sqlparse.split('select 1;', strip_comments=None)
+    assert str(excinfo.value) == 'Invalid value for strip_comments: None'
 
 
