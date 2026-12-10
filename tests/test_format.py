@@ -697,6 +697,30 @@ class TestOutputFormat:
         f = lambda sql: sqlparse.format(sql, output_format='python')
         assert f(sql) == "sql = 'select \\'\\\\foo\\\\\\''"
 
+    def test_python_line_break_in_string_is_escaped(self):
+        # A line break inside a quoted SQL string must be written as \n so the
+        # generated Python literal stays on one physical line.
+        sql = "select 'a\nb'"
+        out = sqlparse.format(sql, output_format='python')
+        assert 'a\\nb' in out
+        assert 'a\nb' not in out
+
+    def test_python_line_break_in_string_round_trips(self):
+        sql = "select 'a\nb'"
+        code = sqlparse.format(sql, output_format='python')
+        namespace = {}
+        exec(compile(code, '<generated>', 'exec'), namespace)
+        assert namespace['sql'] == sql
+
+    def test_python_backslash_before_line_break_round_trips(self):
+        # A single backslash before a line break keeps its meaning: the
+        # backslash is doubled and the line break becomes \n, not \\n.
+        sql = "select 'a\\\nb'"
+        code = sqlparse.format(sql, output_format='python')
+        namespace = {}
+        exec(compile(code, '<generated>', 'exec'), namespace)
+        assert namespace['sql'] == "select 'a\\\nb'"
+
     def test_php_escapes_backslashes(self):
         # GHSA-3496-9g83-7v6x: PHP double-quoted output must escape backslashes
         # before quotes; a backslash before a quote otherwise closes the string.

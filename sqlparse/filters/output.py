@@ -66,10 +66,16 @@ class OutputPythonFilter(OutputFilter):
             # quote cannot break out of the generated string literal
             # (GHSA-3496-9g83-7v6x).
             else:
-                token.value = token.value.replace('\\', '\\\\').replace("'", "\\'")
-
-            # Put the token
-            yield sql.Token(T.Text, token.value)
+                # Escape each leaf. A line break inside a quoted SQL string is
+                # written as \n so the generated literal stays on one physical
+                # line. It is added after backslashes are doubled, so the
+                # written escape is not escaped a second time.
+                for leaf in token.flatten():
+                    value = leaf.value.replace('\\', '\\\\').replace("'", "\\'")
+                    if leaf.ttype in T.String:
+                        value = value.replace('\n', '\\n')
+                    yield sql.Token(T.Text, value)
+                continue
 
         # Close quote
         yield sql.Token(T.Text, "'")
