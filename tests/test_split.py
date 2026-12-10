@@ -1,11 +1,13 @@
 # Tests splitting functions.
 
+import inspect
 import types
 from io import StringIO
 
 import pytest
 
 import sqlparse
+from sqlparse.exceptions import SQLParseError
 
 
 def test_split_semicolon():
@@ -372,5 +374,45 @@ def test_split_standalone_for_update():
     assert len(stmts) == 2
     assert stmts[0] == "SELECT * FROM foo FOR UPDATE;"
     assert stmts[1] == "SELECT 3;"
+
+
+def test_split_signature_has_strip_comments():
+    params = list(inspect.signature(sqlparse.split).parameters.values())
+    assert [p.name for p in params] == [
+        'sql', 'encoding', 'strip_semicolon', 'strip_comments']
+    assert [p.default for p in params[1:]] == [None, False, False]
+
+
+def test_split_strip_comments_removes_comments_in_order():
+    stmts = sqlparse.split('select 1; -- note\nselect 2;',
+                           strip_comments=True)
+    assert stmts == ['select 1;', 'select 2;']
+
+
+def test_split_strip_comments_matches_format_per_statement():
+    sql = 'select 1; -- note\nselect 2;'
+    statements = sqlparse.split(sql, encoding='utf-8', strip_semicolon=True)
+    expected = [sqlparse.format(s, strip_comments=True).strip()
+                for s in statements]
+    expected = [s for s in expected if s]
+    stmts = sqlparse.split(sql, encoding='utf-8', strip_semicolon=True,
+                           strip_comments=True)
+    assert stmts == expected
+
+
+def test_split_strip_comments_drops_comment_only_statement():
+    assert sqlparse.split('-- only a comment', strip_comments=True) == []
+
+
+def test_split_strip_comments_rejects_string_value():
+    with pytest.raises(SQLParseError) as excinfo:
+        sqlparse.split('select 1;', strip_comments='yes')
+    assert str(excinfo.value) == "Invalid value for strip_comments: 'yes'"
+
+
+def test_split_strip_comments_rejects_none():
+    with pytest.raises(SQLParseError) as excinfo:
+        sqlparse.split('select 1;', strip_comments=None)
+    assert str(excinfo.value) == 'Invalid value for strip_comments: None'
 
 
