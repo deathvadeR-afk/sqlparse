@@ -13,8 +13,8 @@
 # arrives as a new pull request.
 #
 # templateVersion: 12
-# toolchains: node@24,python@3.11
-# project: cmxhdgcqm2b0mue2y0yk0zh95
+# toolchains: python@3.12
+# project: cmwt0my5i005c107hi4s8d9dq
 # ============================================================================
 name: QuikPilot
 
@@ -72,7 +72,7 @@ permissions:
 jobs:
   quikpilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     env:
       # Handed to the launched package below, never echoed or written to a
       # file. None of these carry a secret: the package exchanges a GitHub
@@ -100,15 +100,15 @@ jobs:
           # it below, as GITHUB_TOKEN, for the few reads that need it.
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          package-manager-cache: false
-          node-version: "24"
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+      - name: Set up Node.js for the QuikPilot runner
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - name: Customer setup steps
         if: hashFiles('.github/actions/quikpilot-setup/action.yml') != ''
         uses: ./.github/actions/quikpilot-setup
@@ -130,7 +130,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/quikpilot-runner" --no-save --no-audit --no-fund @quikit/quikpilot-runner@12.0.0-rc.153
+          npm install --prefix "$RUNNER_TEMP/quikpilot-runner" --no-save --no-audit --no-fund @quikit/quikpilot-runner@12.0.0-rc.155
           "$RUNNER_TEMP/quikpilot-runner/node_modules/.bin/quikpilot-runner"
 
       - name: Save downloaded packages
